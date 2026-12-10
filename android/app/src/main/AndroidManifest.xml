@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- 导航卡四角遮罩：高德悬浮地图是别的进程的独立窗口，圆角只能靠我们
+         在上面叠一层只画四个角的窗口补回来（详见 navi/CornerMask.kt）。
+         车机上是普通权限，装完用 appops 授予即可：
+         adb shell appops set com.dt.huihan SYSTEM_ALERT_WINDOW allow -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Android 11+ 需要显式声明才能看到其他应用（用于"关联导航应用"） -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- 开天版高德车机版：用 com.autonavi.plus.showmap 广播控制它的悬浮地图 -->
+        <package android:name="com.autonavi.amapautp" />
+        <!-- 官方高德车机版（备用） -->
+        <package android:name="com.autonavi.amapauto" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/app_icon"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.A07">
+
+        <activity
+            android:name=".DesktopActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:configChanges="uiMode|orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.A07">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 已移除 HOME category（2026-12-06 用户决定）：
+                 不做默认桌面，默认桌面仍用原厂 com.omosoft.launcher，
+                 我们从应用图标进入。HOME 声明会让系统在某些时候把本应用
+                 当作 launcher 拉起，与原厂桌面行为冲突。 -->
+        </activity>
+
+        <!-- 设置页：桌面外观 / 导航绑定 / HUD 歌词开关 / 壁纸 -->
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="true"
+            android:label="A07 设置"
+            android:screenOrientation="landscape"
+            android:configChanges="uiMode|orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.A07">
+            <!-- 2026-12-07 用户要求：车机应用列表里不再出现独立的「A07 设置」图标，
+                 设置后续并入桌面内部（从桌面入口进）。activity 保留，供桌面调用。 -->
+        </activity>
+        <!-- 2026-12-08 删除废弃的 MainActivity：它只是调试信息页（版本号 + 日志路径），
+             而且 label 与 SettingsActivity 同名「A07 设置」，一旦某个启动器/深链把它
+             暴露出来就会凭空多出一个同名图标。入口统一走 DesktopActivity。 -->
+
+        <receiver
+            android:name=".DebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.a07.desktop.DEBUG" />
+            </intent-filter>
+        </receiver>
+
+
+        <service
+            android:name=".media.MediaListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".EmbedTestActivity"
+            android:exported="true"
+            android:label="嵌入测试"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <activity android:name=".CarProbeActivity" android:exported="true" android:theme="@android:style/Theme.NoDisplay" />
+        <meta-data
+            android:name="com.amap.api.v2.apikey"
+            android:value="YOUR_AMAP_API_KEY_HERE" />
+    </application>
+</manifest>

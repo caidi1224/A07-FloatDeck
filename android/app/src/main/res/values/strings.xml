@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">A07-FloatDeck</string>
+    <string name="perm_title">需要悬浮窗权限</string>
+    <string name="perm_desc">桌面层需要「显示在其他应用上层」权限才能覆盖在车机桌面之上。</string>
+    <string name="perm_btn">去授权</string>
+    <string name="start_btn">启动桌面层</string>
+    <string name="stop_btn">停止</string>
+</resources>

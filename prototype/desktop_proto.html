@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A07-FloatDeck 交互原型</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#08090b; min-height:100vh; padding:24px 20px 32px;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    display:flex; flex-direction:column; align-items:center; gap:18px;
+    color:#c9ced6;
+  }
+  .toolbar {
+    display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center;
+    font-size:13px;
+  }
+  .toolbar .label { color:#5d646e; margin-right:4px; font-size:12px; }
+  .btn {
+    padding:7px 14px; border-radius:9px; border:1px solid rgba(255,255,255,.1);
+    background:rgba(255,255,255,.04); color:#c9ced6; cursor:pointer;
+    font-size:13px; font-family:inherit; transition:.16s;
+  }
+  .btn:hover { background:rgba(255,255,255,.09); color:#fff; }
+  .btn.on { background:#2b5fd9; border-color:#3b74f5; color:#fff; }
+
+  .frame { width:100%; max-width:1180px; aspect-ratio:1180/738; position:relative; }
+  .hu {
+    position:absolute; top:0; left:0; width:1180px; height:738px;
+    transform-origin:top left;
+    background:#0c0e12; border-radius:20px; overflow:hidden;
+    display:flex; flex-direction:column;
+    box-shadow:0 28px 70px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.05);
+  }
+
+  /* 状态栏 */
+  .statusbar {
+    height:46px; flex:0 0 46px; display:flex; align-items:center;
+    padding:0 20px; gap:18px; border-bottom:1px solid rgba(255,255,255,.055);
+    background:linear-gradient(180deg,rgba(255,255,255,.035),transparent);
+  }
+  .spd { display:flex; align-items:baseline; gap:5px; }
+  .spd b { font-size:22px; font-weight:500; color:#f2f4f7; letter-spacing:-.5px; }
+  .spd span { font-size:11px; color:#6b7280; }
+  .gear {
+    font-size:11px; padding:2px 8px; border-radius:5px;
+    background:rgba(76,141,255,.15); color:#7aa7ff; border:1px solid rgba(76,141,255,.28);
+    letter-spacing:.5px;
+  }
+  .ready { font-size:10px; color:#4ade80; letter-spacing:1.2px; }
+  .lights { display:flex; gap:10px; margin-left:8px; }
+  .lamp { width:14px; height:14px; border-radius:3px; background:rgba(255,255,255,.07); }
+  .lamp.g { background:rgba(74,222,128,.28); }
+  .lamp.y { background:rgba(250,204,21,.28); }
+  .sb-right { margin-left:auto; display:flex; align-items:center; gap:16px; font-size:12px; color:#98a0ac; }
+  .sb-right i { font-style:normal; display:flex; align-items:center; gap:5px; }
+  .dot { width:5px; height:5px; border-radius:50%; background:#4ade80; }
+
+  /* 舞台 */
+  .stage { flex:1; display:flex; min-height:0; position:relative; }
+
+  /* 侧栏 */
+  .sidebar {
+    width:345px; flex:0 0 345px; padding:22px 20px;
+    display:flex; flex-direction:column; gap:12px;
+    background:linear-gradient(180deg,rgba(255,255,255,.028),rgba(255,255,255,.008));
+    border-right:1px solid rgba(255,255,255,.05);
+    transition:margin-left .34s cubic-bezier(.4,0,.2,1);
+  }
+  .sidebar.hidden { margin-left:-345px; }
+  .sb-title { font-size:13px; color:#5d646e; letter-spacing:.6px; }
+  .car-viz {
+    flex:1; border-radius:12px; position:relative;
+    background:radial-gradient(120% 90% at 50% 12%,rgba(76,141,255,.1),transparent 68%);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .car-viz svg { width:78%; opacity:.9; }
+  .sb-stats { display:flex; flex-direction:column; gap:11px; }
+  .sb-row { display:flex; justify-content:space-between; font-size:14px; color:#8b939e; }
+  .sb-row b { color:#dfe3e9; font-weight:500; }
+  .sb-cta {
+    text-align:center; font-size:14px; padding:13px; border-radius:11px;
+    background:rgba(76,141,255,.12); color:#7aa7ff; border:1px solid rgba(76,141,255,.22);
+    cursor:pointer;
+  }
+
+  /* 主区 */
+  .main { flex:1; display:flex; min-width:0; padding:12px; gap:0; }
+  .slot {
+    min-width:96px; border-radius:14px; overflow:hidden; position:relative;
+    background:#12151a; border:1px solid rgba(255,255,255,.06);
+    display:flex; flex-direction:column;
+  }
+  .divider {
+    flex:0 0 14px; cursor:col-resize; position:relative;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .divider::after {
+    content:''; width:2px; height:46px; border-radius:2px;
+    background:rgba(255,255,255,.14); transition:.18s;
+  }
+  .divider:hover::after { background:rgba(76,141,255,.75); height:76px; }
+  .tip {
+    position:absolute; left:100%; top:50%; transform:translateY(-50%) translateX(2px);
+    padding:4px 9px; border-radius:7px; background:rgba(18,22,28,.96);
+    border:1px solid rgba(255,255,255,.1); font-size:11px; color:#c9ced6;
+    white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .14s, transform .14s;
+    font-variant-numeric:tabular-nums; z-index:7;
+  }
+  .tip.show { opacity:1; transform:translateY(-50%) translateX(8px); }
+  .main .slot { transition:flex-grow .2s cubic-bezier(.4,0,.2,1); }
+  .slot.collapsed { display:none; }
+  .main.has-full .divider { flex:0 0 22px; }
+  .main.has-full .divider::before {
+    content:'‹'; position:absolute; color:rgba(255,255,255,.35);
+    font-size:15px; line-height:1;
+  }
+  .main.has-full .divider::after { height:30px; }
+  .type-pill { margin-left:auto; }
+  .dropdown {
+    position:absolute; top:38px; left:8px; min-width:150px; z-index:20;
+    background:rgba(20,24,31,.97); border:1px solid rgba(255,255,255,.1);
+    border-radius:10px; padding:5px; display:none; box-shadow:0 12px 32px rgba(0,0,0,.55);
+  }
+  .dropdown.right { left:auto; right:8px; }
+  .dropdown.show { display:block; }
+  .dropdown .opt {
+    padding:8px 11px; border-radius:7px; font-size:12.5px; color:#c9ced6; cursor:pointer;
+    white-space:nowrap;
+  }
+  .dropdown .opt:hover { background:rgba(255,255,255,.08); color:#fff; }
+  .dropdown .opt.sel { color:#7aa7ff; background:rgba(76,141,255,.13); }
+  .main.dragging .slot { transition:none; }
+  .divider:active::after { background:#4c8dff; }
+
+  /* 槽位头 */
+  .slot-head {
+    height:34px; flex:0 0 34px; display:flex; align-items:center; gap:7px;
+    padding:0 12px; border-bottom:1px solid rgba(255,255,255,.05);
+    background:rgba(255,255,255,.018);
+  }
+  .pill {
+    display:flex; align-items:center; gap:6px; padding:3px 9px; border-radius:7px;
+    font-size:11.5px; color:#c9ced6; background:rgba(255,255,255,.06);
+    cursor:pointer; border:1px solid transparent;
+  }
+  .pill:hover { background:rgba(255,255,255,.1); }
+  .pill .caret { font-size:8px; color:#7d8590; }
+  .slot-tag { margin-left:auto; font-size:10px; color:#4d545e; letter-spacing:.5px; }
+  .temp-inline {
+    margin-left:auto; display:flex; align-items:center; gap:3px;
+    padding:3px 10px; border-radius:7px; background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.055);
+    font-size:11px; color:#8b939e; white-space:nowrap;
+  }
+  .temp-inline b { color:#dfe3e9; font-weight:500; font-size:12.5px; letter-spacing:-.2px; }
+  .temp-inline .tu { font-size:9.5px; color:#6b7280; margin:0 1px 0 -1px; }
+  .temp-inline .tsep { width:1px; height:11px; background:rgba(255,255,255,.13); margin:0 5px; }
+
+  /* 导航内容 */
+  .map { flex:1; position:relative; background:#0f1319; overflow:hidden; }
+  .map svg.road { position:absolute; inset:0; width:100%; height:100%; }
+  .maneuver {
+    position:absolute; top:12px; left:12px; right:12px;
+    display:flex; align-items:center; gap:12px; padding:12px 14px;
+    border-radius:12px; background:rgba(23,28,36,.92);
+    border:1px solid rgba(255,255,255,.07); backdrop-filter:blur(8px);
+  }
+  .maneuver .arrow {
+    width:42px; height:42px; flex:0 0 42px; border-radius:10px;
+    background:rgba(76,141,255,.16); display:flex; align-items:center; justify-content:center;
+  }
+  .maneuver .dist { font-size:22px; font-weight:500; color:#fff; letter-spacing:-.5px; }
+  .maneuver .road { font-size:12.5px; color:#98a0ac; margin-top:2px; }
+  .lanes {
+    position:absolute; bottom:64px; left:50%; transform:translateX(-50%);
+    display:flex; gap:6px; padding:7px 10px; border-radius:9px;
+    background:rgba(23,28,36,.9); border:1px solid rgba(255,255,255,.07);
+  }
+  .lane { width:15px; height:26px; border-radius:4px; background:rgba(255,255,255,.09); position:relative; }
+  .lane::after { content:''; position:absolute; left:50%; top:100%; width:1px; height:0; }
+  .lane.active { background:rgba(76,141,255,.55); }
+  .mapbar {
+    position:absolute; bottom:12px; left:12px; right:12px; height:40px;
+    display:flex; align-items:center; gap:10px; padding:0 14px;
+    border-radius:10px; background:rgba(23,28,36,.92); border:1px solid rgba(255,255,255,.07);
+    font-size:12px; color:#98a0ac;
+  }
+  .mapbar b { color:#fff; font-weight:500; font-size:15px; }
+
+  /* 媒体内容 */
+  .media {
+    flex:1; position:relative; display:flex; flex-direction:column; padding:16px;
+    background:radial-gradient(130% 100% at 18% 0%,rgba(167,139,250,.13),transparent 62%);
+  }
+  .cover {
+    flex:1; min-height:0; border-radius:12px; margin-bottom:14px;
+    background:linear-gradient(140deg,#3b2f63,#1c2230 58%,#141820);
+    display:flex; align-items:center; justify-content:center; position:relative;
+    overflow:hidden;
+  }
+  .disc {
+    width:44%; aspect-ratio:1; border-radius:50%;
+    background:conic-gradient(from 0deg,#2a2f3a,#3a4150,#2a2f3a,#454c5e,#2a2f3a);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  .disc::after {
+    content:''; width:26%; aspect-ratio:1; border-radius:50%;
+    background:#0f1218; border:1px solid rgba(255,255,255,.1);
+  }
+  .meta { margin-bottom:10px; }
+  .meta .t { font-size:15px; color:#fff; font-weight:500; }
+  .meta .a { font-size:12px; color:#7d8590; margin-top:3px; }
+  .progress { height:3px; border-radius:2px; background:rgba(255,255,255,.1); position:relative; margin-bottom:6px; }
+  .progress i { position:absolute; left:0; top:0; height:100%; width:41%; border-radius:2px; background:linear-gradient(90deg,#a78bfa,#7aa7ff); }
+  .times { display:flex; justify-content:space-between; font-size:10.5px; color:#5d646e; }
+  .lyrics {
+    position:absolute; inset:0; display:none; overflow:hidden;
+    background:linear-gradient(180deg,#181626,#0c0e14);
+    padding:20px 0; z-index:3;
+  }
+  .lyrics::before, .lyrics::after {
+    content:''; position:absolute; left:0; right:0; height:30%; pointer-events:none; z-index:2;
+  }
+  .lyrics::before { top:0; background:linear-gradient(180deg,#181626 22%,rgba(24,22,38,0) 96%); }
+  .lyrics::after { bottom:0; background:linear-gradient(0deg,#0c0e14 24%,rgba(12,14,20,0) 96%); }
+  .slot.words .lyrics { display:block; }
+  .lyric-bar {
+    position:absolute; left:0; right:0; bottom:0; height:48px; z-index:5;
+    display:none; align-items:center; gap:10px; padding:0 14px;
+    background:linear-gradient(0deg,rgba(10,12,17,.96) 40%,rgba(10,12,17,0));
+  }
+  .slot.words .lyric-bar { display:flex; }
+  #slotB.full .slot-head { display:none; }
+  .hu.is-full .edge { display:none; }
+  .slot.full .lyric-bar { display:none; }
+  .mini-cover {
+    width:30px; height:30px; border-radius:7px; flex:0 0 30px; cursor:pointer;
+    background:linear-gradient(140deg,#4b3d78,#242b3b);
+    border:1px solid rgba(255,255,255,.12); position:relative;
+    transition:transform .16s, border-color .16s;
+  }
+  .mini-cover::after {
+    content:''; position:absolute; inset:0; margin:auto; width:9px; height:9px;
+    border-radius:50%; background:rgba(12,14,20,.85);
+  }
+  .mini-cover:hover { transform:scale(1.08); border-color:rgba(122,167,255,.6); }
+  .mini-info { display:flex; flex-direction:column; gap:1px; min-width:0; }
+  .mini-t { font-size:11.5px; color:#dfe3e9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mini-a { font-size:10px; color:#6b7280; }
+  .mini-btn {
+    margin-left:auto; width:30px; height:30px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,.08); color:#e9ecef; cursor:pointer;
+  }
+  .mini-btn:hover { background:rgba(255,255,255,.14); }
+  .lyric-track { transition:transform .62s cubic-bezier(.4,0,.2,1); }
+  .lyric-track p {
+    margin:0; padding:9px 18px; text-align:center; line-height:1.5;
+    font-size:13px; color:rgba(255,255,255,.3); transition:font-size .3s, color .3s;
+  }
+  .lyric-track p.on { color:#fff; font-size:15.5px; font-weight:500; }
+  .slot.full .lyrics { padding-bottom:20px; }
+  .slot.full .lyrics::before, .slot.full .lyrics::after { height:42%; }
+  .slot.full .lyrics::before { background:linear-gradient(180deg,#181626 30%,rgba(24,22,38,0) 92%); }
+  .slot.full .lyrics::after { background:linear-gradient(0deg,#0c0e14 26%,rgba(12,14,20,0) 92%); }
+  .slot.full .lyric-track p { font-size:calc(22px * var(--ls, 1)); padding:14px 32px; }
+  .slot.full .lyric-track p.on { font-size:calc(42px * var(--ls, 1)); letter-spacing:-.5px; }
+  .ctrls { display:flex; align-items:center; justify-content:center; gap:18px; margin-top:12px; }
+  .ctrl { width:28px; height:28px; display:flex; align-items:center; justify-content:center; color:#98a0ac; cursor:pointer; }
+  .ctrl:hover { color:#fff; }
+  .ctrl.play {
+    width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,.1); color:#fff;
+  }
+
+  .tbt-float {
+    position:absolute; top:56px; left:50%; transform:translate(-50%,-14px);
+    display:flex; align-items:center; gap:10px; padding:11px 18px 11px 13px;
+    border-radius:14px; background:rgba(20,25,33,.9);
+    border:1px solid rgba(76,141,255,.28); backdrop-filter:blur(14px);
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+    opacity:0; pointer-events:none; transition:opacity .3s, transform .3s; z-index:12;
+  }
+  .tbt-float.show { opacity:1; transform:translate(-50%,0); }
+  .tbt-ico {
+    width:32px; height:32px; border-radius:9px; flex:0 0 32px;
+    background:rgba(76,141,255,.16); display:flex; align-items:center; justify-content:center;
+  }
+  .tbt-float b { font-size:19px; color:#fff; font-weight:500; letter-spacing:-.3px; }
+  .tbt-float span { font-size:12.5px; color:#98a0ac; padding-left:2px; }
+
+
+
+  .set-mask {
+    position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0;
+    pointer-events:none; transition:opacity .26s; z-index:24;
+  }
+  .set-mask.show { opacity:1; pointer-events:auto; }
+  .set-panel {
+    position:absolute; left:0; right:0; bottom:0; max-height:74%;
+    background:rgba(19,23,30,.98); border-top:1px solid rgba(255,255,255,.08);
+    border-radius:20px 20px 0 0; transform:translateY(101%);
+    transition:transform .3s cubic-bezier(.4,0,.2,1); z-index:25;
+    display:flex; flex-direction:column;
+  }
+  .set-panel.show { transform:translateY(0); }
+  .sp-head {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 26px 12px; font-size:15px; color:#eef1f5;
+  }
+  .sp-close {
+    width:30px; height:30px; border-radius:8px; display:flex; align-items:center;
+    justify-content:center; color:#8b939e; cursor:pointer; font-size:20px; line-height:1;
+  }
+  .sp-close:hover { background:rgba(255,255,255,.08); color:#fff; }
+  .sp-body { overflow-y:auto; padding:0 26px 26px; }
+  .sp-row {
+    display:flex; align-items:center; justify-content:space-between;
+    min-height:52px; border-bottom:1px solid rgba(255,255,255,.055);
+    font-size:13.5px; color:#c9ced6;
+  }
+  .sp-row:last-child { border-bottom:none; }
+  .sw { position:relative; width:44px; height:25px; flex:0 0 44px; cursor:pointer; }
+  .sw input { opacity:0; width:0; height:0; }
+  .sw i {
+    position:absolute; inset:0; border-radius:13px; background:rgba(255,255,255,.14);
+    transition:background .2s;
+  }
+  .sw i::after {
+    content:''; position:absolute; top:2.5px; left:2.5px; width:20px; height:20px;
+    border-radius:50%; background:#fff; transition:transform .2s;
+  }
+  .sw input:checked + i { background:#3b74f5; }
+  .sw input:checked + i::after { transform:translateX(19px); }
+  .seg { display:flex; background:rgba(255,255,255,.06); border-radius:9px; padding:3px; gap:2px; }
+  .seg button {
+    border:none; background:transparent; color:#8b939e; font-size:12.5px;
+    padding:6px 12px; border-radius:7px; cursor:pointer; font-family:inherit;
+    transition:.15s;
+  }
+  .seg button:hover { color:#dfe3e9; }
+  .seg button.on { background:#2b5fd9; color:#fff; }
+  .rng {
+    -webkit-appearance:none; appearance:none; width:180px; height:3px; border-radius:2px;
+    background:rgba(255,255,255,.16); outline:none; cursor:pointer;
+  }
+  .rng::-webkit-slider-thumb {
+    -webkit-appearance:none; width:16px; height:16px; border-radius:50%;
+    background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.4); cursor:pointer;
+  }
+  .sp-group { margin-top:8px; }
+  .sp-gh {
+    display:flex; align-items:center; gap:6px; padding:16px 0 6px;
+    font-size:12px; color:#5d646e; letter-spacing:.6px; cursor:pointer;
+  }
+  .sp-gh .caret { font-size:9px; transition:transform .2s; }
+  .sp-gh.open .caret { transform:rotate(180deg); }
+  .sp-gb { display:none; }
+  .sp-gb.open { display:block; }
+  .sp-link { color:#7aa7ff; font-size:12.5px; cursor:pointer; }
+
+  /* Dock */
+  .dock {
+    height:62px; flex:0 0 62px; display:flex; align-items:center;
+    padding:0 20px; gap:6px; border-top:1px solid rgba(255,255,255,.055);
+    background:rgba(255,255,255,.02);
+  }
+  .dock-btn {
+    width:46px; height:40px; border-radius:10px; display:flex; align-items:center;
+    justify-content:center; color:#7d8590; cursor:pointer; transition:.16s;
+  }
+  .dock-btn:hover { background:rgba(255,255,255,.07); color:#e9ecef; }
+  .dock-btn.on { color:#7aa7ff; background:rgba(76,141,255,.12); }
+  .dock-right { margin-left:auto; display:flex; align-items:center; gap:14px; font-size:12px; color:#8b939e; }
+  .ac { display:flex; align-items:center; gap:7px; padding:6px 12px; border-radius:9px; background:rgba(255,255,255,.05); }
+  .ac b { color:#dfe3e9; font-weight:500; font-size:14px; }
+
+  /* 侧栏开关 */
+  .edge {
+    position:absolute; left:0; top:50%; transform:translateY(-50%);
+    width:10px; height:66px; border-radius:0 6px 6px 0; cursor:pointer;
+    background:rgba(255,255,255,.06); z-index:6;
+  }
+  .edge:hover { background:rgba(76,141,255,.5); }
+  .hint { font-size:12px; color:#4d545e; text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <span class="label">场景</span>
+  <button class="btn on" data-scene="long">长途</button>
+  <button class="btn" data-scene="short">短途</button>
+  <button class="btn" data-scene="park">静止</button>
+  <span class="label" style="margin-left:14px">槽位</span>
+  <button class="btn" id="swapBtn">左右对换</button>
+  <button class="btn" id="sideBtn">侧栏开合</button>
+</div>
+
+<div class="frame">
+  <div class="hu" id="hu">
+
+    <div class="statusbar">
+      <div class="spd"><b id="speed">0</b><span>km/h</span></div>
+      <span class="gear">P</span>
+      <span class="ready">READY</span>
+      <div class="lights">
+        <span class="lamp g"></span><span class="lamp"></span><span class="lamp g"></span><span class="lamp y"></span>
+      </div>
+      <div class="sb-right">
+        <i>续航 <b style="color:#dfe3e9;font-weight:500">167</b> km</i>
+        <i>电量 <b style="color:#4ade80;font-weight:500">62%</b></i>
+        <i>22.5°C</i>
+        <i><span class="dot"></span>4G</i>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="edge" id="edge"></div>
+
+      <aside class="sidebar" id="sidebar">
+        <div class="sb-title">车辆状态</div>
+        <div class="car-viz">
+          <svg viewBox="0 0 120 60" fill="none">
+            <path d="M12 38 L18 24 Q22 18 32 18 L88 18 Q98 18 102 24 L108 38" stroke="#4c8dff" stroke-width="1.6" stroke-linejoin="round"/>
+            <path d="M10 38 L110 38 L110 44 Q110 47 106 47 L14 47 Q10 47 10 44 Z" fill="rgba(76,141,255,.13)" stroke="#4c8dff" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M30 18 L36 27 L30 30 M90 18 L84 27 L90 30" stroke="#4c8dff" stroke-width="1.2" opacity=".6"/>
+            <circle cx="28" cy="47" r="6" fill="#0c0e12" stroke="#6f7885" stroke-width="1.6"/>
+            <circle cx="92" cy="47" r="6" fill="#0c0e12" stroke="#6f7885" stroke-width="1.6"/>
+          </svg>
+        </div>
+        <div class="sb-stats">
+          <div class="sb-row"><span>胎压</span><b>2.4 bar</b></div>
+          <div class="sb-row"><span>车内</span><b>17.0°C</b></div>
+          <div class="sb-row"><span>里程</span><b>12,846 km</b></div>
+        </div>
+        <div class="sb-cta">搜索目的地</div>
+      </aside>
+
+      <div class="main">
+        <section class="slot" id="slotA" style="flex:65 1 0">
+          <div class="slot-head">
+            <div class="pill">高德地图<span class="caret">▾</span></div>
+            <div class="temp-inline">
+              <span class="tl">车外</span><b>11.0</b><span class="tu">°</span>
+              <span class="tsep"></span>
+              <span class="tl">车内</span><b>17.0</b><span class="tu">°</span>
+            </div>
+          </div>
+          <div class="map">
+            <svg class="road" viewBox="0 0 600 520" preserveAspectRatio="xMidYMid slice">
+              <rect width="600" height="520" fill="#0d1117"/>
+              <g stroke="#1b212b" stroke-width="1">
+                <path d="M0 90H600M0 190H600M0 300H600M0 410H600"/>
+                <path d="M110 0V520M230 0V520M360 0V520M470 0V520"/>
+              </g>
+              <g stroke="#232c39" stroke-width="7" stroke-linecap="round" fill="none">
+                <path d="M-20 190H620"/><path d="M110 -20V540"/><path d="M360 -20V540"/>
+              </g>
+              <path d="M110 520 L110 300 L230 300 L230 190 L360 190 L360 90 L470 90" stroke="#4c8dff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".92"/>
+              <path d="M110 520 L110 300 L230 300 L230 190 L360 190 L360 90 L470 90" stroke="#9cc2ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+              <circle cx="360" cy="300" r="9" fill="#4c8dff"/>
+              <circle cx="360" cy="300" r="15" fill="#4c8dff" opacity=".22"/>
+              <g fill="#7d8590" font-size="11" font-family="sans-serif">
+                <text x="20" y="184">黄河路</text>
+                <text x="380" y="184">长江大街</text>
+                <text x="120" y="360">解放路</text>
+              </g>
+            </svg>
+            <div class="maneuver">
+              <div class="arrow">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7aa7ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 20V10a4 4 0 0 1 4-4h5"/><path d="M15 3l4 3-4 3"/>
+                </svg>
+              </div>
+              <div>
+                <div class="dist">300 m</div>
+                <div class="road">右转进入长江大街</div>
+              </div>
+            </div>
+            <div class="lanes">
+              <span class="lane"></span><span class="lane active"></span><span class="lane"></span>
+            </div>
+            <div class="mapbar">
+              <b>12</b><span>km</span>
+              <span style="margin-left:6px">剩余 18 分钟</span>
+              <span style="margin-left:auto;color:#4ade80">畅通</span>
+            </div>
+
+          </div>
+        </section>
+
+        <div class="divider" id="divider"><span class="tip" id="tip">50 : 50</span></div>
+
+        <section class="slot" id="slotB" style="flex:35 1 0">
+          <div class="slot-head">
+            <div class="pill drop" id="srcPill">QQ 音乐<span class="caret">▾</span></div>
+            <div class="pill drop type-pill" id="typePill">音乐<span class="caret">▾</span></div>
+            <div class="dropdown" id="srcDrop"></div>
+            <div class="dropdown right" id="typeDrop"></div>
+          </div>
+          <div class="media" id="mediaBox">
+            <div class="lyrics" id="lyrics">
+              <div class="lyric-track" id="lyricTrack"></div>
+            </div>
+            <div class="lyric-bar" id="lyricBar">
+              <div class="mini-cover" id="miniCover" title="返回封面"></div>
+              <div class="mini-info">
+                <span class="mini-t">夜空中最亮的星</span>
+                <span class="mini-a">逃跑计划</span>
+              </div>
+              <div class="mini-btn" id="miniPlay">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </div>
+            </div>
+            <div class="cover"><div class="disc"></div></div>
+            <div class="meta">
+              <div class="t">夜空中最亮的星</div>
+              <div class="a">逃跑计划 · 世界</div>
+            </div>
+            <div class="progress"><i></i></div>
+            <div class="times"><span>01:36</span><span>03:52</span></div>
+            <div class="ctrls">
+              <div class="ctrl">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              </div>
+              <div class="ctrl play">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </div>
+              <div class="ctrl">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="tbt-float" id="tbt">
+      <div class="tbt-ico">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7aa7ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 20V10a4 4 0 0 1 4-4h5"/><path d="M15 3l4 3-4 3"/>
+        </svg>
+      </div>
+      <b>300 m</b>
+      <span>右转进入长江大街</span>
+    </div>
+
+
+
+    <div class="set-mask" id="setMask"></div>
+    <div class="set-panel" id="setPanel">
+      <div class="sp-head">
+        <span>桌面设置</span>
+        <span class="sp-close" id="spClose">×</span>
+      </div>
+      <div class="sp-body">
+        <div class="sp-row">
+          <span>温度显示</span>
+          <label class="sw"><input type="checkbox" id="swTemp" checked><i></i></label>
+        </div>
+        <div class="sp-row">
+          <span>默认比例</span>
+          <div class="seg" id="segRatio">
+            <button data-r="35">35</button><button data-r="50" class="on">50</button><button data-r="65">65</button>
+          </div>
+        </div>
+        <div class="sp-row">
+          <span>场景自动切换</span>
+          <label class="sw"><input type="checkbox" id="swScene" checked><i></i></label>
+        </div>
+        <div class="sp-row">
+          <span>歌词字号</span>
+          <input class="rng" type="range" id="rngLyric" min="0.65" max="1.55" step="0.05" value="1">
+        </div>
+        <div class="sp-group">
+          <div class="sp-gh" id="spGh">高级设置<span class="caret">▾</span></div>
+          <div class="sp-gb">
+            <div class="sp-row">
+              <span>采集卡分辨率</span>
+              <div class="seg" id="segCap">
+                <button data-v="auto" class="on">自动</button><button data-v="1080p30">1080p30</button><button data-v="720p60">720p60</button>
+              </div>
+            </div>
+            <div class="sp-row">
+              <span>音频延迟补偿</span>
+              <input class="rng" type="range" id="rngDelay" min="0" max="200" step="10" value="80">
+            </div>
+            <div class="sp-row">
+              <span>槽位应用白名单</span>
+              <span class="sp-link">管理 ›</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dock">
+      <div class="dock-btn on">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+      </div>
+      <div class="dock-btn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="6" height="6" rx="1.4"/><rect x="14" y="4" width="6" height="6" rx="1.4"/><rect x="4" y="14" width="6" height="6" rx="1.4"/><rect x="14" y="14" width="6" height="6" rx="1.4"/></svg>
+      </div>
+      <div class="dock-btn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="13" rx="2"/><path d="M8 6V4h8v2"/></svg>
+      </div>
+      <div class="dock-btn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>
+      </div>
+      <div class="dock-right">
+        <div class="ac">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7aa7ff" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M4.5 7.5l15 9M19.5 7.5l-15 9"/></svg>
+          <b>24.0</b><span style="font-size:11px">°C</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="hint">拖分隔条调比例 · 双击分隔条左右对换 · 点左侧边缘开合侧栏</div>
+
+<script>
+const hu = document.getElementById('hu');
+const slotA = document.getElementById('slotA');
+const slotB = document.getElementById('slotB');
+const divider = document.getElementById('divider');
+const tip = document.getElementById('tip');
+const sidebar = document.getElementById('sidebar');
+const edge = document.getElementById('edge');
+
+function fit(){
+  const w = hu.parentElement.clientWidth;
+  hu.style.transform = 'scale(' + (w / 1180) + ')';
+}
+window.addEventListener('resize', fit); fit();
+
+let ratio = 65;
+let sideBeforeFull = null;
+let tbtShown = false;
+let tbtTimer = null;
+let wasFull = false;
+
+function applyRatio(){
+  const aFull = ratio >= 95;
+  const bFull = ratio <= 5;
+
+  const nowFull = aFull || bFull;
+  if (nowFull && !wasFull) sidebar.classList.add('hidden');
+  if (!nowFull && wasFull && sideBeforeFull !== null){
+    sidebar.classList.toggle('hidden', sideBeforeFull);
+    sideBeforeFull = null;
+  }
+  wasFull = nowFull;
+
+  if (aFull){
+    slotA.style.flex = '1 1 0';
+    slotB.style.flex = '0 0 88px';
+    slotA.classList.remove('collapsed');
+    slotB.classList.add('collapsed');
+  } else if (bFull){
+    slotA.style.flex = '0 0 88px';
+    slotB.style.flex = '1 1 0';
+    slotA.classList.add('collapsed');
+    slotB.classList.remove('collapsed');
+  } else {
+    slotA.style.flex = ratio + ' 1 0';
+    slotB.style.flex = (100 - ratio) + ' 1 0';
+    slotA.classList.remove('collapsed');
+    slotB.classList.remove('collapsed');
+  }
+
+  slotA.classList.toggle('full', aFull);
+  slotB.classList.toggle('full', bFull);
+  slotA.parentElement.classList.toggle('has-full', aFull || bFull);
+  hu.classList.toggle('is-full', aFull || bFull);
+  if (bFull) slotB.classList.add('words');
+
+  const tbtEl = document.getElementById('tbt');
+  if (bFull && !tbtShown){ tbtShown = true; tbtEl.classList.add('show'); clearTimeout(tbtTimer); tbtTimer = setTimeout(() => tbtEl.classList.remove('show'), 5000); }
+  if (!bFull) tbtShown = false;
+  requestAnimationFrame(() => { if (lyricTrack) renderLyrics(); });
+}
+applyRatio();
+
+let dragging = false;
+const STOPS = [0, 35, 50, 65, 100];
+function snap(v){
+  if (v < 10) return 0;
+  if (v > 90) return 100;
+  let best = 50;
+  for (const s of [35, 50, 65]) if (Math.abs(s - v) < Math.abs(best - v)) best = s;
+  return best;
+}
+divider.addEventListener('pointerdown', e => {
+  dragging = true; divider.setPointerCapture(e.pointerId);
+  slotA.parentElement.classList.add('dragging');
+});
+divider.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const box = hu.getBoundingClientRect();
+  const scale = box.width / 1180;
+  const main = slotA.parentElement.getBoundingClientRect();
+  const x = (e.clientX - main.left) / scale;
+  const total = main.width / scale;
+  let r = (x / total) * 100;
+  if (swapped) r = 100 - r;
+  ratio = Math.max(0, Math.min(100, r));
+  applyRatio();
+  tip.textContent = ratio >= 95 ? '左卡全屏' : (ratio <= 5 ? '右卡全屏' : Math.round(ratio) + ' : ' + Math.round(100 - ratio));
+  tip.classList.add('show');
+});
+function endDrag(){
+  if (!dragging) return;
+  dragging = false;
+  slotA.parentElement.classList.remove('dragging');
+  ratio = snap(ratio);
+  applyRatio();
+  tip.classList.remove('show');
+}
+divider.addEventListener('pointerup', endDrag);
+divider.addEventListener('pointercancel', endDrag);
+
+let swapped = false;
+function swap(){
+  swapped = !swapped;
+  slotA.parentElement.style.flexDirection = swapped ? 'row-reverse' : 'row';
+}
+divider.addEventListener('dblclick', swap);
+document.getElementById('swapBtn').addEventListener('click', swap);
+
+slotA.addEventListener('dblclick', e => {
+  if (e.target.closest('.pill')) return;
+  ratio = (ratio >= 95) ? 50 : 100;
+  applyRatio();
+});
+
+const SOURCES = {
+  music:   ['QQ 音乐', '网易云音乐', '酷狗音乐', '本地音乐'],
+  video:   ['哔哩哔哩', '优酷', '爱奇艺', '本地视频'],
+  capture: ['USB 采集卡']
+};
+const TYPE_LABEL = { music:'音乐', video:'视频', capture:'采集卡' };
+let curType = 'music';
+let curSrc = 'QQ 音乐';
+
+const srcPill = document.getElementById('srcPill');
+const typePill = document.getElementById('typePill');
+const srcDrop = document.getElementById('srcDrop');
+const typeDrop = document.getElementById('typeDrop');
+
+function render(){
+  srcPill.innerHTML = curSrc + '<span class="caret">▾</span>';
+  typePill.innerHTML = TYPE_LABEL[curType] + '<span class="caret">▾</span>';
+  typePill.style.visibility = (curType === 'capture') ? 'hidden' : 'visible';
+  srcPill.style.visibility = (curType === 'capture') ? 'hidden' : 'visible';
+  srcDrop.innerHTML = SOURCES[curType].map(v =>
+    '<div class="opt' + (v === curSrc ? ' sel' : '') + '" data-v="' + v + '">' + v + '</div>').join('');
+  typeDrop.innerHTML = Object.keys(TYPE_LABEL).map(k =>
+    '<div class="opt' + (k === curType ? ' sel' : '') + '" data-k="' + k + '">' + TYPE_LABEL[k] + '</div>').join('');
+  const meta = document.querySelector('.meta .t');
+  if (meta) meta.textContent = (curType === 'capture') ? 'USB 采集卡' : curSrc;
+}
+
+function closeDrops(){ srcDrop.classList.remove('show'); typeDrop.classList.remove('show'); }
+
+srcPill.addEventListener('click', e => {
+  e.stopPropagation();
+  const open = srcDrop.classList.contains('show');
+  closeDrops();
+  if (!open) srcDrop.classList.add('show');
+});
+typePill.addEventListener('click', e => {
+  e.stopPropagation();
+  const open = typeDrop.classList.contains('show');
+  closeDrops();
+  if (!open) typeDrop.classList.add('show');
+});
+srcDrop.addEventListener('click', e => {
+  const t = e.target.closest('.opt'); if (!t) return;
+  curSrc = t.dataset.v; render(); closeDrops();
+});
+typeDrop.addEventListener('click', e => {
+  const t = e.target.closest('.opt'); if (!t) return;
+  curType = t.dataset.k;
+  curSrc = SOURCES[curType][0];
+  render(); closeDrops();
+});
+document.addEventListener('click', closeDrops);
+
+render();
+
+const LYRIC_TEXT = [
+  '夜空中最亮的星',
+  '能否听清',
+  '那仰望的人',
+  '心底的孤独和叹息',
+  '夜空中最亮的星',
+  '能否记起',
+  '曾与我同行',
+  '消失在风里的身影',
+  '我祈祷拥有一颗透明的心灵',
+  '和会流泪的眼睛',
+  '给我再去相信的勇气',
+  '越过谎言去拥抱你'
+];
+const lyricTrack = document.getElementById('lyricTrack');
+const lyricsBox = document.getElementById('lyrics');
+const mediaBox = document.getElementById('mediaBox');
+let lyrIdx = 4;
+
+function renderLyrics(){
+  lyricTrack.innerHTML = LYRIC_TEXT.map((t, i) =>
+    '<p class="' + (i === lyrIdx ? 'on' : '') + '">' + t + '</p>').join('');
+  const cur = lyricTrack.children[lyrIdx];
+  if (!cur) return;
+  const offset = cur.offsetTop - (lyricsBox.clientHeight - cur.offsetHeight) / 2;
+  lyricTrack.style.transform = 'translateY(' + (-offset) + 'px)';
+}
+setInterval(() => {
+  lyrIdx = (lyrIdx + 1) % LYRIC_TEXT.length;
+  renderLyrics();
+}, 3400);
+
+let lyricScale = 1;
+
+document.getElementById('miniCover').addEventListener('click', e => {
+  e.stopPropagation();
+  slotB.classList.remove('words');
+  if (slotB.classList.contains('full')){
+    ratio = 50;
+    applyRatio();
+  }
+});
+
+mediaBox.addEventListener('click', e => {
+  if (e.target.closest('.pill') || e.target.closest('.dropdown') || e.target.closest('.ctrl')) return;
+  const isFull = slotB.classList.contains('full');
+  const isWords = slotB.classList.contains('words');
+  if (isFull){
+    ratio = 50; applyRatio();
+  } else if (isWords){
+    ratio = 0; applyRatio();
+  } else {
+    slotB.classList.add('words');
+    requestAnimationFrame(renderLyrics);
+  }
+});
+
+function pinchDist(t){
+  const dx = t[0].clientX - t[1].clientX;
+  const dy = t[0].clientY - t[1].clientY;
+  return Math.hypot(dx, dy);
+}
+function clampScale(v){ return Math.max(0.65, Math.min(1.55, v)); }
+function applyScale(){
+  lyricsBox.style.setProperty('--ls', lyricScale);
+  requestAnimationFrame(renderLyrics);
+}
+
+let pinchStart = 0, pinchBase = 1;
+lyricsBox.addEventListener('touchstart', e => {
+  if (e.touches.length === 2){ pinchStart = pinchDist(e.touches); pinchBase = lyricScale; }
+}, {passive:true});
+lyricsBox.addEventListener('touchmove', e => {
+  if (e.touches.length === 2 && pinchStart){
+    e.preventDefault();
+    lyricScale = clampScale(pinchBase * (pinchDist(e.touches) / pinchStart));
+    applyScale();
+  }
+}, {passive:false});
+lyricsBox.addEventListener('touchend', () => { pinchStart = 0; }, {passive:true});
+lyricsBox.addEventListener('wheel', e => {
+  if (!slotB.classList.contains('full')) return;
+  e.preventDefault();
+  lyricScale = clampScale(lyricScale - e.deltaY * 0.0012);
+  applyScale();
+}, {passive:false});
+
+
+const setMask = document.getElementById('setMask');
+const setPanel = document.getElementById('setPanel');
+
+function openSettings(){
+  setMask.classList.add('show');
+  setPanel.classList.add('show');
+}
+function closeSettings(){
+  setMask.classList.remove('show');
+  setPanel.classList.remove('show');
+}
+setMask.addEventListener('click', closeSettings);
+document.getElementById('spClose').addEventListener('click', closeSettings);
+
+let lpTimer = null;
+function cancelLP(){ if (lpTimer){ clearTimeout(lpTimer); lpTimer = null; } }
+divider.addEventListener('pointerdown', () => {
+  cancelLP();
+  lpTimer = setTimeout(() => { lpTimer = null; openSettings(); }, 1400);
+});
+divider.addEventListener('pointerup', cancelLP);
+divider.addEventListener('pointercancel', cancelLP);
+divider.addEventListener('pointermove', () => { if (dragging) cancelLP(); });
+
+document.getElementById('swTemp').addEventListener('change', e => {
+  document.querySelector('.temp-inline').style.visibility = e.target.checked ? 'visible' : 'hidden';
+});
+
+document.querySelectorAll('#segRatio button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#segRatio button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    ratio = +b.dataset.r;
+    applyRatio();
+  });
+});
+
+document.querySelectorAll('#segCap button').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#segCap button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+  });
+});
+
+document.getElementById('rngLyric').addEventListener('input', e => {
+  lyricScale = +e.target.value;
+  applyScale();
+});
+
+document.getElementById('spGh').addEventListener('click', e => {
+  e.currentTarget.classList.toggle('open');
+  document.querySelector('.sp-gb').classList.toggle('open');
+});
+
+function toggleSide(){
+  sidebar.classList.toggle('hidden');
+}
+edge.addEventListener('click', toggleSide);
+document.getElementById('sideBtn').addEventListener('click', toggleSide);
+
+const scenes = {
+  long:  { ratio: 65, side: false },
+  short: { ratio: 35, side: true },
+  park:  { ratio: 50, side: false }
+};
+document.querySelectorAll('[data-scene]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-scene]').forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    const s = scenes[btn.dataset.scene];
+    ratio = s.ratio; applyRatio();
+    sidebar.classList.toggle('hidden', s.side);
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A07 桌面图标
+     风格对齐原厂底部车控栏（房子/齿轮/车/方向盘/喇叭）以及 NEVOPlay(CarPlay) 的图标：
+     细白线、round 端点与拐角、无填充、背景透明（由桌面底色透出）。
+     造型取本应用的身份 —— 桌面 = 左右两张卡：
+     左边导航卡（一个向上箭头），右边媒体卡（两条短横）。
+     元素只用三块，保证在 112px 的小图里一眼可辨。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- 左卡：竖长圆角矩形（导航卡） -->
+    <path
+        android:pathData="M22,20 L40,20 A8,8 0 0 1 48,28 L48,68 A8,8 0 0 1 40,76 L22,76 A8,8 0 0 1 14,68 L14,28 A8,8 0 0 1 22,20 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+
+    <!-- 左卡里的导航箭头 -->
+    <path
+        android:pathData="M31,57 L31,39"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M24,46 L31,38 L38,46"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+
+    <!-- 右卡：与左卡同高的圆角矩形（媒体卡） -->
+    <path
+        android:pathData="M62,20 L74,20 A8,8 0 0 1 82,28 L82,68 A8,8 0 0 1 74,76 L62,76 A8,8 0 0 1 54,68 L54,28 A8,8 0 0 1 62,20 Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+
+    <!-- 右卡里的两条短横（媒体信息行），vertical center = 48 -->
+    <path
+        android:pathData="M61,40 L75,40"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M61,56 L70,56"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent" />
+</vector>
